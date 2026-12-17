@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Borrow an item</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+<script src="config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body x-data="borrow()" x-init="init()" x-cloak>
+<main class="container py-4" style="max-width:560px">
+  <h1 class="h3">Borrow an item</h1>
+  <p class="text-secondary">Fill this in before you take the item. IT will confirm the details with you.</p>
+
+  <div class="alert alert-success" x-show="done">
+    <span x-text="done"></span>
+    <button class="btn btn-sm btn-outline-success ms-2" @click="done=''">Borrow another</button>
+  </div>
+
+  <form class="card card-body" x-show="!done" @submit.prevent="send()" autocomplete="off">
+    <div class="alert alert-danger" x-show="err" x-text="err"></div>
+    <label class="form-label fw-semibold">What are you borrowing?
+      <input class="form-control" list="items" x-model="f.item" required placeholder="e.g. Laptop, projector, HDMI cable"></label>
+    <div class="row g-3 mt-0">
+      <div class="col-4"><label class="form-label fw-semibold">Quantity
+        <input class="form-control" type="number" min="1" x-model="f.qty"></label></div>
+      <div class="col-8"><label class="form-label fw-semibold">Return by
+        <input class="form-control" type="date" :min="today" x-model="f.due_on" required></label></div>
+    </div>
+    <label class="form-label fw-semibold mt-3">Your full name
+      <input class="form-control" x-model="f.borrower" required placeholder="First and last name"></label>
+    <label class="form-label fw-semibold">Department
+      <input class="form-control" list="depts" x-model="f.department" required></label>
+    <label class="form-label fw-semibold">Notes <span class="fw-normal text-secondary">(optional)</span>
+      <textarea class="form-control" rows="2" x-model="f.remarks" placeholder="What you need it for"></textarea></label>
+    <button class="btn btn-primary btn-lg mt-2" :disabled="busy" x-text="busy ? 'Sending...' : 'Submit'"></button>
+  </form>
+  <p class="text-center small text-secondary mt-4">IT staff: <a href="admin.html">sign in</a></p>
+
+  <datalist id="items"><template x-for="i in items"><option :value="i"></option></template></datalist>
+  <datalist id="depts"><template x-for="d in depts"><option :value="d"></option></template></datalist>
+</main>
+<script>
+function borrow() {
+  const blank = () => ({ item: '', qty: 1, due_on: '', borrower: '', department: '', remarks: '' });
+  return {
+    f: blank(), items: [], depts: [], busy: false, err: '', done: '', today: localToday(),
+    async init() {
+      try { const r = await callApi({ action: 'options' }); this.items = r.items; this.depts = r.departments; } catch (e) {}
+    },
+    async send() {
+      this.busy = true; this.err = '';
+      try {
+        const r = await callApi({ action: 'submit', ...this.f });
+        this.done = 'Thank you, ' + this.f.borrower.split(' ')[0] + '. Your request for ' + this.f.item +
+          ' is logged (reference #' + r.id + '). Please let IT confirm it before you take the item.';
+        this.f = blank();
+        window.scrollTo(0, 0);
+      } catch (e) { this.err = e.message; }
+      this.busy = false;
+    }
+  };
+}
+</script>
+</body>
+</html>

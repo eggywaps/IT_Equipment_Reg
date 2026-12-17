@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT borrow log - staff</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+<script src="config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body x-data="admin()" x-init="init()" x-cloak>
+
+<!-- Sign in -->
+<main class="container py-5" style="max-width:380px" x-show="!pin">
+  <form class="card card-body" @submit.prevent="login()">
+    <h1 class="h4">IT staff sign in</h1>
+    <div class="alert alert-danger py-2" x-show="err" x-text="err"></div>
+    <input class="form-control mb-3" type="password" x-model="pinInput" placeholder="PIN" required autofocus>
+    <button class="btn btn-primary" :disabled="busy">Sign in</button>
+  </form>
+  <p class="text-center small mt-3"><a href="index.html">Back to the borrow form</a></p>
+</main>
+
+<!-- App -->
+<div x-show="pin">
+  <header class="topbar py-2 mb-3"><div class="container-fluid d-flex flex-wrap gap-2 align-items-center">
+    <strong class="me-auto fs-5">IT borrow log</strong>
+    <button class="btn btn-primary btn-sm" @click="open('add')">Log a loan</button>
+    <button class="btn btn-outline-primary btn-sm" @click="load()">Refresh</button>
+    <button class="btn btn-outline-primary btn-sm" @click="csv()">Export CSV</button>
+    <button class="btn btn-outline-secondary btn-sm" @click="logout()">Sign out</button>
+  </div></header>
+
+  <main class="container-fluid">
+    <div class="alert py-2" :class="msg.ok ? 'alert-success' : 'alert-danger'" x-show="msg.t" x-text="msg.t"></div>
+    <div class="d-flex flex-wrap gap-4 mb-3">
+      <div class="stat"><b x-text="count('open')"></b>open loans</div>
+      <div class="stat"><b :class="count('check') && 'text-warning-emphasis'" x-text="count('check')"></b>to confirm</div>
+      <div class="stat"><b :class="count('overdue') && 'text-danger'" x-text="count('overdue')"></b>overdue</div>
+      <div class="stat"><b x-text="count('due')"></b>due today</div>
+    </div>
+    <div class="d-flex gap-2 mb-2">
+      <input class="form-control" type="search" x-model="q" placeholder="Search item, asset tag, serial, borrower, department">
+      <select class="form-select w-auto" x-model="view">
+        <option value="open">Borrowed now</option><option value="all">All loans</option>
+        <option value="overdue">Overdue</option><option value="returned">Returned</option><option value="check">Needs IT check</option>
+      </select>
+    </div>
+    <p class="text-secondary small" x-show="loading">Loading...</p>
+
+    <div class="table-responsive"><table class="table table-sm table-bordered bg-white align-middle">
+      <thead><tr><th>Item</th><th>Borrower</th><th>Borrowed</th><th>Due</th><th>Returned</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <template x-for="l in rows" :key="l.id">
+          <tr :class="st(l).cls">
+            <td><span x-text="l.item + (l.qty > 1 ? ' x' + l.qty : '')"></span>
+              <span class="sub" x-text="[l.asset_tag, l.serial_no && 'S/N ' + l.serial_no].filter(Boolean).join(' / ') || 'Log #' + l.id"></span>
+              <span class="sub flag" x-show="!l.confirmed">Entered by borrower, needs IT check</span></td>
+            <td><span x-text="l.borrower"></span><span class="sub" x-text="l.department"></span></td>
+            <td x-text="l.borrowed_on"></td><td x-text="l.due_on || '-'"></td><td x-text="l.returned_on || '-'"></td>
+            <td :class="st(l).tc" x-text="st(l).label"></td>
+            <td class="text-nowrap">
+              <button class="btn btn-sm btn-primary" x-show="!l.confirmed" @click="open('edit', l)">Confirm</button>
+              <button class="btn btn-sm btn-outline-primary" x-show="l.confirmed && !l.returned_on" @click="open('return', l)">Record return</button>
+              <button class="btn btn-sm btn-link" x-show="l.confirmed" @click="open('edit', l)">Edit</button>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table></div>
+    <p class="text-secondary" x-show="!loading && !rows.length">Nothing to show.</p>
+  </main>
+
+  <!-- Add / edit / return dialog -->
+  <div class="overlay" x-show="mode" @keydown.escape.window="mode=''">
+    <form class="card card-body" @submit.prevent="save()">
+      <h2 class="h5" x-text="{add:'Log a loan', edit: form.confirmed ? 'Edit log #' + form.id : 'Confirm log #' + form.id, return:'Record return'}[mode]"></h2>
+      <p class="small text-secondary" x-show="mode==='edit' && !form.confirmed">Entered by the borrower. Add the condition and who issued it (and the asset tag or serial number, if you use them), then save.</p>
+      <p class="small text-secondary" x-show="mode==='return'" x-text="form.item + ' from ' + form.borrower"></p>
+      <div class="alert alert-danger py-2" x-show="err" x-text="err"></div>
+      <div class="row g-2">
+        <template x-for="d in fieldList" :key="d.k">
+          <div :class="d.w || 'col-md-6'"><label class="form-label small fw-semibold mb-1" x-text="d.l"></label>
+            <input class="form-control" :type="d.t || 'text'" :list="d.list || null" x-model="form[d.k]" :required="!!d.req"></div>
+        </template>
+      </div>
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button type="button" class="btn btn-outline-secondary" @click="mode=''">Cancel</button>
+        <button class="btn btn-primary" :disabled="busy" x-text="busy ? 'Saving...' : 'Save'"></button>
+      </div>
+    </form>
+  </div>
+
+  <datalist id="dl-items"><template x-for="v in uniq('item')"><option :value="v"></option></template></datalist>
+  <datalist id="dl-borrowers"><template x-for="v in uniq('borrower')"><option :value="v"></option></template></datalist>
+  <datalist id="dl-departments"><template x-for="v in uniq('department')"><option :value="v"></option></template></datalist>
+  <datalist id="dl-staff"><template x-for="v in [...new Set([...uniq('issued_by'), ...uniq('received_by')])]"><option :value="v"></option></template></datalist>
+</div>
+
+<script>
+const BASE = [
+  { k: 'item', l: 'Item', list: 'dl-items', req: 1 }, { k: 'qty', l: 'Quantity', t: 'number' },
+  { k: 'asset_tag', l: 'Asset tag (optional)' }, { k: 'serial_no', l: 'Serial number (optional)' },
+  { k: 'borrower', l: 'Borrower\u2019s full name', list: 'dl-borrowers', req: 1 }, { k: 'department', l: 'Department', list: 'dl-departments', req: 1 },
+  { k: 'borrowed_on', l: 'Borrowed on', t: 'date' }, { k: 'due_on', l: 'Due back', t: 'date' },
+  { k: 'condition_out', l: 'Condition when released' }, { k: 'issued_by', l: 'Issued by', list: 'dl-staff' }
+];
+const RET = [
+  { k: 'returned_on', l: 'Returned on', t: 'date', req: 1 }, { k: 'received_by', l: 'Received by', list: 'dl-staff' },
+  { k: 'condition_in', l: 'Condition when returned', w: 'col-12' }
+];
+const REM = { k: 'remarks', l: 'Remarks', w: 'col-12' };
+const COLS = ['id','asset_tag','item','serial_no','qty','borrower','department','borrowed_on','due_on','condition_out','issued_by','returned_on','condition_in','received_by','remarks','created_at','source','confirmed','edited_at'];
+
+function admin() {
+  return {
+    pin: sessionStorage.getItem('pin') || '', pinInput: '', loans: [], today: localToday(), q: '', view: 'open',
+    mode: '', form: {}, err: '', msg: { ok: true, t: '' }, busy: false, loading: false, last: Date.now(),
+
+    init() {
+      ['click', 'keydown'].forEach(e => document.addEventListener(e, () => this.last = Date.now()));
+      setInterval(() => { if (this.pin && Date.now() - this.last > 30 * 60 * 1000) this.logout('You were signed out after 30 minutes of inactivity.'); }, 30000);
+      if (this.pin) this.load();
+    },
+    async api(p) { return callApi({ ...p, pin: this.pin }); },
+    async login() {
+      this.busy = true; this.err = '';
+      try {
+        await callApi({ action: 'login', pin: this.pinInput });
+        this.pin = this.pinInput; sessionStorage.setItem('pin', this.pin); this.pinInput = ''; this.load();
+      } catch (e) { this.err = e.message; }
+      this.busy = false;
+    },
+    logout(t) { this.pin = ''; this.loans = []; sessionStorage.removeItem('pin'); this.err = t || ''; },
+    async load() {
+      this.loading = true;
+      try { const r = await this.api({ action: 'list' }); this.loans = r.loans; this.today = r.today; }
+      catch (e) { this.flash(false, e.message); }
+      this.loading = false;
+    },
+    flash(ok, t) { this.msg = { ok, t }; setTimeout(() => this.msg.t = '', 6000); },
+
+    st(l) {
+      if (l.returned_on) return { label: 'Returned', tc: 'text-success fw-semibold', cls: '' };
+      if (l.due_on && l.due_on < this.today) {
+        const n = Math.round((new Date(this.today) - new Date(l.due_on)) / 864e5);
+        return { label: 'Overdue by ' + n + ' day' + (n === 1 ? '' : 's'), tc: 'text-danger fw-semibold', cls: 'late' };
+      }
+      if (l.due_on === this.today) return { label: 'Due today', tc: 'text-warning-emphasis fw-semibold', cls: 'today' };
+      return { label: 'Borrowed', tc: '', cls: '' };
+    },
+    count(w) {
+      const o = this.loans.filter(l => !l.returned_on);
+      return { open: o.length, check: o.filter(l => !l.confirmed).length,
+        overdue: o.filter(l => l.due_on && l.due_on < this.today).length, due: o.filter(l => l.due_on === this.today).length }[w];
+    },
+    get rows() {
+      const q = this.q.toLowerCase(), t = this.today;
+      let r = this.loans.filter(l => ({
+        open: !l.returned_on, all: true, returned: !!l.returned_on, check: !l.confirmed,
+        overdue: !l.returned_on && l.due_on && l.due_on < t }[this.view]) &&
+        (!q || ['item','asset_tag','serial_no','borrower','department','remarks'].some(k => String(l[k]).toLowerCase().includes(q))));
+      const open = this.view === 'open' || this.view === 'overdue';
+      return r.sort(open ? (a, b) => (a.confirmed - b.confirmed) || (a.due_on || '9999').localeCompare(b.due_on || '9999') || a.id - b.id : (a, b) => b.id - a.id).slice(0, 500);
+    },
+    uniq(k) { return [...new Set(this.loans.map(l => l[k]).filter(Boolean))].sort(); },
+
+    get fieldList() {
+      if (this.mode === 'return') return [...RET, REM];
+      return [...BASE, ...(this.mode === 'edit' && this.form.returned_on ? RET : []), REM];
+    },
+    open(mode, l) {
+      this.err = ''; this.mode = mode;
+      this.form = mode === 'add' ? { qty: 1, borrowed_on: this.today } : { ...l };
+      if (mode === 'return') this.form.returned_on = this.today;
+    },
+    async save() {
+      this.busy = true; this.err = '';
+      try {
+        await this.api({ action: { add: 'add', edit: 'update', return: 'return' }[this.mode], ...this.form });
+        this.mode = ''; this.flash(true, 'Saved.'); await this.load();
+      } catch (e) { this.err = e.message; }
+      this.busy = false;
+    },
+    csv() {
+      const safe = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+      const lines = [COLS.join(','), ...this.loans.map(l => COLS.map(c => safe(c === 'confirmed' ? (l[c] ? 'Yes' : 'No') : l[c])).join(','))];
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
+      a.download = 'it-borrow-log_' + this.today + '.csv'; a.click();
+    }
+  };
+}
+</script>
+</body>
+</html>

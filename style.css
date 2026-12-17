@@ -1,0 +1,66 @@
+[x-cloak]{display:none!important}
+:root{--bs-primary:#0a6a86;--bs-primary-rgb:10,106,134;--bs-link-color:#0a6a86;--bs-body-bg:#f3f5f6;--bs-body-color:#1d2733;
+--bs-body-font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.btn-primary{--bs-btn-bg:#0a6a86;--bs-btn-border-color:#0a6a86;--bs-btn-hover-bg:#085a72;--bs-btn-hover-border-color:#085a72;--bs-btn-active-bg:#085a72}
+.btn-outline-primary{--bs-btn-color:#0a6a86;--bs-btn-border-color:#0a6a86;--bs-btn-hover-bg:#0a6a86;--bs-btn-hover-border-color:#0a6a86}
+.topbar{background:#fff;border-bottom:1px solid #d3dae0}
+.stat b{font-size:1.6rem;font-variant-numeric:tabular-nums;margin-right:.35rem}
+tr.late td:first-child{box-shadow:inset 5px 0 0 #b0341c}
+tr.today td:first-child{box-shadow:inset 5px 0 0 #8a5a00}
+.sub{display:block;font-size:.8rem;color:#5b6876}
+.sub.flag{color:#8a5a00;font-weight:600}
+.overlay{position:fixed;inset:0;background:rgba(29,39,51,.5);display:flex;justify-content:center;align-items:flex-start;padding:28px 12px;overflow:auto;z-index:1050}
+.overlay .card{width:100%;max-width:680px}
+
+/* ---------- Responsive: Bootstrap breakpoints (xs <576, sm 576, md 768, lg 992, xl 1200, xxl 1400) ---------- */
+html{-webkit-text-size-adjust:100%}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+.topbar{padding-top:calc(.5rem + env(safe-area-inset-top))}
+.filters .form-control{flex:1 1 220px;width:auto}
+.table.stack td .sub{margin-top:0}
+.table-responsive{-webkit-overflow-scrolling:touch}
+
+/* Touch screens (phones and tablets): bigger tap targets */
+@media (pointer:coarse){
+  .btn{min-height:44px}.btn-sm{min-height:40px;padding-left:.8rem;padding-right:.8rem}
+  .form-control,.form-select{min-height:44px}
+}
+/* Large screens */
+@media (min-width:1400px){main.container-fluid{max-width:1600px}}
+/* Tablets, portrait and landscape (576-991px) */
+@media (min-width:576px) and (max-width:991.98px){
+  .table{font-size:.92rem}
+  .overlay{padding:24px 16px}
+  .container{max-width:640px}
+}
+/* Phones and small tablets: avoid iOS zoom-on-focus */
+@media (max-width:767.98px){
+  input,select,textarea,.form-control,.form-select{font-size:16px}
+  .overlay .card{max-width:100%}
+}
+/* Phones (<576px) */
+@media (max-width:575.98px){
+  .topbar .container-fluid>strong{flex:0 0 100%}
+  .topbar .btn{flex:1 1 auto}
+  .stat{flex:1 1 40%}
+  .filters .form-select{width:100%!important}
+  .overlay{padding:0;align-items:stretch}
+  .overlay .card{border-radius:0;min-height:100%;padding-bottom:calc(1rem + env(safe-area-inset-bottom))}
+  /* table rows become cards */
+  .table.stack{border:0;background:transparent!important}
+  .table.stack thead{display:none}
+  .table.stack,.table.stack tbody,.table.stack tr,.table.stack td{display:block;width:100%}
+  .table.stack tr{margin-bottom:12px;border:1px solid #d3dae0;border-radius:8px;background:#fff;overflow:hidden;padding:4px 0}
+  .table.stack td{display:flex;justify-content:space-between;gap:12px;text-align:right;border:0;padding:6px 12px}
+  .table.stack td::before{content:attr(data-label);flex:0 0 34%;font-weight:600;color:#5b6876;text-align:left}
+  .table.stack td.acts{flex-wrap:wrap;justify-content:stretch;gap:8px;padding-top:10px}
+  .table.stack td.acts::before{display:none}
+  .table.stack td.acts .btn{flex:1 1 auto}
+  tr.late,tr.today{border-left-width:5px!important}
+  tr.late{border-left-color:#b0341c!important}tr.today{border-left-color:#8a5a00!important}
+  tr.late td:first-child,tr.today td:first-child{box-shadow:none}
+}
+/* Very narrow phones (320-359px) */
+@media (max-width:359.98px){.row>.col-4,.row>.col-8{width:100%}}
+/* Phones in landscape */
+@media (max-height:500px) and (orientation:landscape){.overlay{padding:8px}}
